@@ -43,7 +43,7 @@ import {
   Briefcase
 } from 'lucide-react';
 
-export type Screen = 'home' | 'watchlist' | 'portfolio' | 'orders' | 'account' | 'analysis' | 'pulse' | 'indices';
+export type Screen = 'home' | 'watchlist' | 'portfolio' | 'orders' | 'account' | 'analysis' | 'pulse' | 'indices' | 'auth';
 
 export interface Stock {
   symbol: string;

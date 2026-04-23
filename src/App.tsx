@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { TradingChart } from './components/TradingChart';
 import { 
   Home as HomeIcon, 
   List, 
   PieChart, 
   Receipt, 
-  User,
+  User as UserIcon,
   Search,
   Bell,
   TrendingUp,
+  TrendingDown,
   Plus,
   Rocket,
   Layers,
@@ -44,6 +46,98 @@ import {
   Briefcase
 } from 'lucide-react';
 import { Screen, TOP_PICKS, INDICES } from './types';
+import { apiService, User, WalletInfo } from './apiService';
+
+// --- Auth Screen ---
+const AuthScreen = ({ onAuthSuccess }: { onAuthSuccess: (user: User) => void }) => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      if (isLogin) {
+        const res = await apiService.login({ email, password });
+        apiService.setToken(res.token);
+        onAuthSuccess(res.user);
+      } else {
+        const res = await apiService.register({ name, email, password });
+        apiService.setToken(res.token);
+        onAuthSuccess(res.user);
+      }
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-surface-container-lowest rounded-[3rem] p-10 shadow-2xl space-y-8">
+        <div className="text-center space-y-2">
+          <div className="w-16 h-16 bg-primary/10 text-primary rounded-3xl flex items-center justify-center mx-auto mb-4">
+            <Rocket size={32} />
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight">Fluid Capital</h2>
+          <p className="text-on-surface-variant font-medium">Elevate your wealth experience</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {!isLogin && (
+            <input
+              type="text"
+              placeholder="Full Name"
+              className="w-full px-6 py-4 rounded-2xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          )}
+          <input
+            type="email"
+            placeholder="Email Address"
+            className="w-full px-6 py-4 rounded-2xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            className="w-full px-6 py-4 rounded-2xl bg-surface-container-low border-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          {error && <p className="text-tertiary text-xs font-bold text-center">{error}</p>}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 rounded-full bg-primary text-white font-bold text-lg shadow-lg shadow-primary/20 active:scale-[0.98] transition-all disabled:opacity-50"
+          >
+            {loading ? "Processing..." : isLogin ? "Sign In" : "Create Account"}
+          </button>
+        </form>
+
+        <div className="text-center">
+          <button
+            onClick={() => setIsLogin(!isLogin)}
+            className="text-primary font-bold text-sm hover:underline"
+          >
+            {isLogin ? "Don't have an account? Register" : "Already have an account? Login"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // --- Components ---
 
@@ -53,7 +147,7 @@ const BottomNav = ({ activeScreen, setScreen }: { activeScreen: Screen, setScree
     { id: 'watchlist', label: 'Watchlist', icon: List },
     { id: 'portfolio', label: 'Portfolio', icon: PieChart },
     { id: 'orders', label: 'Orders', icon: Receipt },
-    { id: 'account', label: 'Account', icon: User },
+    { id: 'account', label: 'Account', icon: UserIcon },
   ];
 
   return (
@@ -112,7 +206,7 @@ const Header = ({ title, onBack, rightElement }: { title: string, onBack?: () =>
 
 // --- Screens ---
 
-const HomeHub = ({ setScreen }: { setScreen: (s: Screen) => void }) => (
+const HomeHub = ({ setScreen, walletData }: { setScreen: (s: Screen) => void, walletData: WalletInfo | null }) => (
   <div className="space-y-8 pb-32">
     <Header title="Fluid Capital" />
     
@@ -123,23 +217,25 @@ const HomeHub = ({ setScreen }: { setScreen: (s: Screen) => void }) => (
           <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <p className="text-on-surface-variant font-medium text-sm mb-1">Total Wealth</p>
-              <h2 className="text-4xl font-extrabold text-on-surface tracking-tight">₹12,84,250.00</h2>
+              <h2 className="text-4xl font-extrabold text-on-surface tracking-tight">
+                ₹{walletData?.totalWealth.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </h2>
               <div className="flex items-center gap-2 mt-4">
-                <span className="bg-secondary-fixed text-on-secondary-fixed px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
-                  <TrendingUp size={14} />
-                  +14.2%
+                <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 ${walletData && walletData.totalPnl >= 0 ? 'bg-secondary-fixed text-on-secondary-fixed' : 'bg-tertiary-fixed text-on-tertiary-fixed'}`}>
+                  {walletData && walletData.totalPnl >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                  {walletData ? ((walletData.totalPnl / (walletData.investedAmount || 1)) * 100).toFixed(2) : '0.00'}%
                 </span>
-                <span className="text-on-surface-variant text-xs font-medium">vs last month</span>
+                <span className="text-on-surface-variant text-xs font-medium">All Time</span>
               </div>
             </div>
             <div className="flex gap-12">
               <div>
                 <p className="text-on-surface-variant text-xs mb-1">Invested</p>
-                <p className="text-lg font-bold text-on-surface">₹11,24,000</p>
+                <p className="text-lg font-bold text-on-surface">₹{walletData?.investedAmount.toLocaleString('en-IN')}</p>
               </div>
               <div>
                 <p className="text-on-surface-variant text-xs mb-1">Current Value</p>
-                <p className="text-lg font-bold text-on-surface">₹12,84,250</p>
+                <p className="text-lg font-bold text-on-surface">₹{walletData?.currentValue.toLocaleString('en-IN')}</p>
               </div>
             </div>
           </div>
@@ -254,9 +350,34 @@ const HomeHub = ({ setScreen }: { setScreen: (s: Screen) => void }) => (
   </div>
 );
 
-const UnifiedEquity = ({ onBack }: { onBack: () => void }) => (
-  <div className="space-y-6 pb-32">
-    <Header title="Equilibrium" onBack={onBack} />
+const UnifiedEquity = ({ onBack, setScreen }: { onBack: () => void, setScreen: (s: Screen) => void }) => {
+  const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [chartDisplay, setChartDisplay] = useState<'candlestick' | 'line'>('candlestick');
+
+  const handleTrade = async (type: "BUY" | "SELL") => {
+    setLoading(true);
+    setError("");
+    try {
+      await apiService.placeOrder({
+        symbol: "NIFTY 50", // Hardcoded symbol for demo
+        orderType: type,
+        quantity,
+        productType: "Long-term"
+      });
+      alert(`Successfully ${type === 'BUY' ? 'bought' : 'sold'} ${quantity} units`);
+      setScreen('home');
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 pb-32">
+      <Header title="Equilibrium" onBack={onBack} />
     
     <main className="px-6 max-w-7xl mx-auto space-y-6">
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -288,20 +409,27 @@ const UnifiedEquity = ({ onBack }: { onBack: () => void }) => (
               <div className="flex items-center gap-4">
                 <span className="font-bold text-lg">Main Chart</span>
                 <div className="flex bg-surface-container-low rounded-xl p-1">
-                  <button className="px-3 py-1 text-xs font-bold rounded-lg bg-surface-container-lowest shadow-sm">Candles</button>
-                  <button className="px-3 py-1 text-xs font-bold text-on-surface-variant">Line</button>
+                  <button 
+                    onClick={() => setChartDisplay('candlestick')}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${chartDisplay === 'candlestick' ? 'bg-surface-container-lowest shadow-sm' : 'text-on-surface-variant'}`}
+                  >
+                    Candles
+                  </button>
+                  <button 
+                    onClick={() => setChartDisplay('line')}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${chartDisplay === 'line' ? 'bg-surface-container-lowest shadow-sm' : 'text-on-surface-variant'}`}
+                  >
+                    Line
+                  </button>
                 </div>
               </div>
               <button className="text-primary transition-transform active:scale-90">
                 <Maximize size={20} />
               </button>
             </div>
-            <div className="flex-grow w-full bg-surface-container-low/30 rounded-2xl relative flex items-end overflow-hidden">
-              <svg className="w-full h-full px-2 pt-10" preserveAspectRatio="none" viewBox="0 0 1000 400">
-                <path d="M0,350 L100,320 L200,340 L300,280 L400,300 L500,220 L600,250 L700,180 L800,210 L900,120 L1000,140" fill="none" stroke="#006c49" strokeWidth="3" />
-                <path d="M0,350 L100,320 L200,340 L300,280 L400,300 L500,220 L600,250 L700,180 L800,210 L900,120 L1000,140 V400 H0 Z" fill="rgba(0,108,73,0.05)" />
-              </svg>
-              <div className="absolute right-0 top-1/4 bg-secondary text-white px-2 py-1 rounded-l-md text-[10px] font-bold">48,245.60</div>
+            <div className="flex-grow w-full bg-surface-container-low/30 rounded-2xl relative overflow-hidden">
+              <TradingChart chartType={chartDisplay} />
+              <div className="absolute right-0 top-1/4 bg-secondary text-white px-2 py-1 rounded-l-md text-[10px] font-bold z-10 transition-opacity pointer-events-none">48,245.60</div>
             </div>
           </div>
 
@@ -371,17 +499,33 @@ const UnifiedEquity = ({ onBack }: { onBack: () => void }) => (
               <div>
                 <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2">Quantity</label>
                 <div className="flex items-center bg-surface-container-low rounded-2xl p-2">
-                  <button className="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-lowest shadow-sm active:scale-90 transition-transform">
+                  <button 
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-lowest shadow-sm active:scale-90 transition-transform"
+                  >
                     <Minus size={18} />
                   </button>
-                  <input className="flex-grow bg-transparent border-none text-center font-bold text-lg focus:ring-0" type="number" defaultValue="25" />
-                  <button className="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-lowest shadow-sm active:scale-90 transition-transform">
+                  <input 
+                    className="flex-grow bg-transparent border-none text-center font-bold text-lg focus:ring-0" 
+                    type="number" 
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  />
+                  <button 
+                    onClick={() => setQuantity(quantity + 1)}
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-surface-container-lowest shadow-sm active:scale-90 transition-transform"
+                  >
                     <Plus size={18} />
                   </button>
                 </div>
               </div>
-              <button className="w-full py-4 rounded-full bg-gradient-to-r from-primary to-primary-container text-white font-bold text-lg shadow-xl shadow-primary/30 active:scale-[0.98] transition-all">
-                PLACE BUY ORDER
+              {error && <p className="text-tertiary text-[10px] font-bold text-center uppercase tracking-widest">{error}</p>}
+              <button 
+                onClick={() => handleTrade('BUY')}
+                disabled={loading}
+                className="w-full py-4 rounded-full bg-gradient-to-r from-primary to-primary-container text-white font-bold text-lg shadow-xl shadow-primary/30 active:scale-[0.98] transition-all disabled:opacity-50"
+              >
+                {loading ? "EXECUTING..." : "PLACE BUY ORDER"}
               </button>
             </div>
           </div>
@@ -390,8 +534,9 @@ const UnifiedEquity = ({ onBack }: { onBack: () => void }) => (
     </main>
   </div>
 );
+};
 
-const AccountScreen = ({ onLogout }: { onLogout: () => void }) => {
+const AccountScreen = ({ onLogout, user, walletData }: { onLogout: () => void, user: User | null, walletData: WalletInfo | null }) => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   if (showLogoutConfirm) {
@@ -436,9 +581,9 @@ const AccountScreen = ({ onLogout }: { onLogout: () => void }) => {
             </div>
           </div>
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">Aryan Sharma</h2>
+            <h2 className="text-2xl font-bold tracking-tight">{user?.name || 'User'}</h2>
             <div className="mt-1 inline-flex items-center px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold tracking-widest uppercase">
-              PRO TRADER
+              PAPER TRADER
             </div>
           </div>
         </section>
@@ -447,7 +592,7 @@ const AccountScreen = ({ onLogout }: { onLogout: () => void }) => {
           <div className="flex justify-between items-start mb-6">
             <div>
               <p className="text-on-surface-variant text-sm font-medium">Available to Trade</p>
-              <h3 className="text-3xl font-extrabold tracking-tight">₹4,82,950.00</h3>
+              <h3 className="text-3xl font-extrabold tracking-tight">₹{walletData?.availableBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h3>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-surface-container-low flex items-center justify-center text-primary">
               <Wallet size={24} />
@@ -719,19 +864,48 @@ const MarketIndices = ({ onBack }: { onBack: () => void }) => (
 // --- Main App ---
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreen] = useState<Screen>(apiService.getToken() ? 'home' : 'auth');
+  const [user, setUser] = useState<User | null>(null);
+  const [walletData, setWalletData] = useState<WalletInfo | null>(null);
+
+  useEffect(() => {
+    if (apiService.getToken()) {
+      fetchDashboard();
+    }
+  }, []);
+
+  const fetchDashboard = async () => {
+    try {
+      const data = await apiService.getDashboard();
+      setWalletData(data);
+    } catch (err) {
+      console.error(err);
+      // If token expired
+      apiService.clearToken();
+      setScreen('auth');
+    }
+  };
+
+  const handleLogout = () => {
+    apiService.clearToken();
+    setUser(null);
+    setWalletData(null);
+    setScreen('auth');
+  };
 
   const renderScreen = () => {
+    if (screen === 'auth') return <AuthScreen onAuthSuccess={(u) => { setUser(u); setScreen('home'); fetchDashboard(); }} />;
+
     switch (screen) {
-      case 'home': return <HomeHub setScreen={setScreen} />;
+      case 'home': return <HomeHub setScreen={setScreen} walletData={walletData} />;
       case 'watchlist': return <MarketIndices onBack={() => setScreen('home')} />;
-      case 'portfolio': return <UnifiedEquity onBack={() => setScreen('home')} />;
-      case 'orders': return <UnifiedEquity onBack={() => setScreen('home')} />;
-      case 'account': return <AccountScreen onLogout={() => setScreen('home')} />;
+      case 'portfolio': return <UnifiedEquity onBack={() => setScreen('home')} setScreen={setScreen} />;
+      case 'orders': return <UnifiedEquity onBack={() => setScreen('home')} setScreen={setScreen} />;
+      case 'account': return <AccountScreen onLogout={handleLogout} user={user} walletData={walletData} />;
       case 'pulse': return <MarketPulse onBack={() => setScreen('home')} onReadAnalysis={() => setScreen('analysis')} />;
       case 'analysis': return <MarketAnalysis onBack={() => setScreen('pulse')} />;
       case 'indices': return <MarketIndices onBack={() => setScreen('home')} />;
-      default: return <HomeHub setScreen={setScreen} />;
+      default: return <HomeHub setScreen={setScreen} walletData={walletData} />;
     }
   };
 
@@ -744,6 +918,7 @@ export default function App() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -10 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
+          className="w-full h-full"
         >
           {renderScreen()}
         </motion.div>

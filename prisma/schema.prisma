@@ -1,0 +1,80 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  wallet       Wallet?
+  portfolio    Portfolio[]
+  orders       Order[]
+  transactions Transaction[]
+}
+
+model Wallet {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  currency  String   @default("INR")
+  balance   Float    @default(10000.00)
+  updatedAt DateTime @updatedAt
+}
+
+model MarketAsset {
+  id           String      @id @default(uuid())
+  symbol       String      @unique
+  name         String
+  currentPrice Float
+  exchange     String      @default("NSE")
+  portfolio    Portfolio[]
+  orders       Order[]
+}
+
+model Portfolio {
+  id              String      @id @default(uuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id])
+  assetId         String
+  asset           MarketAsset @relation(fields: [assetId], references: [id])
+  quantity        Int
+  averageBuyPrice Float
+
+  @@unique([userId, assetId])
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  userId         String
+  user            User        @relation(fields: [userId], references: [id])
+  assetId        String
+  asset           MarketAsset @relation(fields: [assetId], references: [id])
+  orderType      String      // BUY, SELL
+  productType    String      // Intraday, Long-term
+  quantity       Int
+  executionPrice Float
+  status         String      @default("EXECUTED") // PENDING, EXECUTED, FAILED
+  createdAt      DateTime    @default(now())
+  transaction    Transaction?
+}
+
+model Transaction {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  amount           Float
+  transactionType  String   // INITIAL_FUNDING, TRADE_DEDUCTION, TRADE_CREDIT
+  referenceOrderId String?  @unique
+  order            Order?   @relation(fields: [referenceOrderId], references: [id])
+  createdAt        DateTime @default(now())
+}
